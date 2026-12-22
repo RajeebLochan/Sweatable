@@ -2,6 +2,7 @@ import streamlit as st
 from sarvamai import SarvamAI
 from dotenv import load_dotenv
 import os
+import html
 import requests
 import time
 
@@ -473,8 +474,9 @@ if "chat_initialized" not in st.session_state:
                 st.session_state[chat_key] = [
                     {
                         "role": "system",
-                        "content": os.getenv(ls) 
-                        # "content": os.getenv(char, f"You are {char}, an AI companion.") 
+                        # Fall back to a generic prompt when the character's prompt is not configured,
+                        # so the API never receives a system message with null content.
+                        "content": os.getenv(ls) or f"You are {char}, an AI companion."
                     }
                 ]
             if display_key not in st.session_state:
@@ -582,6 +584,10 @@ else:
 
 st.markdown('</div>', unsafe_allow_html=True)
 
+# Error from the last API call (kept across the rerun so it stays visible)
+if st.session_state.get("chat_error"):
+    st.error(st.session_state.pop("chat_error"))
+
 # ==================== INPUT AREA ====================
 # st.markdown('<div class="input-container">', unsafe_allow_html=True)
 
@@ -607,7 +613,7 @@ if submitted and user_input.strip():
     user_message_html = f"""
     <div class="user-message">
         <div class="message-label user-label">You 👤</div>
-        <div>{user_input}</div>
+        <div>{html.escape(user_input)}</div>
     </div>
     """
     st.session_state[display_history_key].append(user_message_html)
@@ -669,28 +675,34 @@ if (st.session_state[chat_history_key] and
             assistant_message_html = f"""
             <div class="assistant-message">
                 <div class="message-label assistant-label">{current_char} {char_data['emoji']}</div>
-                <div>{final_reply}</div>
+                <div>{html.escape(final_reply)}</div>
             </div>
             """
             st.session_state[display_history_key].append(assistant_message_html)
             
     except requests.exceptions.Timeout:
-        st.error("⏰ Request timed out. Please try again.")
-        if st.session_state[display_history_key]:
-            st.session_state[display_history_key].pop()
+        chat_error = "⏰ Request timed out. Please try again."
     except requests.exceptions.RequestException as e:
-        st.error(f"🌐 Network Error: {str(e)}")
-        if st.session_state[display_history_key]:
-            st.session_state[display_history_key].pop()
+        chat_error = f"🌐 Network Error: {str(e)}"
     except KeyError as e:
-        st.error(f"📝 API Response Error: Missing expected data in response")
-        if st.session_state[display_history_key]:
-            st.session_state[display_history_key].pop()
+        chat_error = "📝 API Response Error: Missing expected data in response"
     except Exception as e:
-        st.error(f"⚠️ Something went wrong: {str(e)}")
-        if st.session_state[display_history_key]:
+        chat_error = f"⚠️ Something went wrong: {str(e)}"
+    else:
+        chat_error = None
+
+    if chat_error:
+        # The reply failed: drop the unanswered message from both histories so the
+        # next request does not send two user messages in a row, and show the error
+        # after the rerun (st.error before st.rerun() was never seen).
+        st.session_state["chat_error"] = chat_error
+        if st.session_state[chat_history_key] and st.session_state[chat_history_key][-1]["role"] == "user":
+            st.session_state[chat_history_key].pop()
+        if st.session_state[display_history_key] and "Typing..." in st.session_state[display_history_key][-1]:
             st.session_state[display_history_key].pop()
-    
+        if st.session_state[display_history_key] and 'class="user-message"' in st.session_state[display_history_key][-1]:
+            st.session_state[display_history_key].pop()
+
     st.rerun()
 
 # ==================== FOOTER ====================
