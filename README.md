@@ -72,7 +72,7 @@ In a diverse country like India, language plays a crucial role in comfortable co
 
 5. **Run the application**
    ```bash
-   streamlit run sweatable.py
+   streamlit run Sweatabel.py
    ```
 
 6. **Open your browser** and navigate to `http://localhost:8501`
@@ -95,7 +95,7 @@ In a diverse country like India, language plays a crucial role in comfortable co
 
 ```
 Sweatable/
-├── sweatable.py                 # Main Streamlit application
+├── Sweatabel.py                 # Main Streamlit application
 ├── requirements.txt       # Python dependencies
 ├── .env                  # Environment variables (create this)
 ├── .gitignore           # Git ignore file
